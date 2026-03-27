@@ -1,5 +1,5 @@
 [package]
-name = "compilateur_et_interpreteur_logo"
+name = "compilateur_logo"
 version = "0.1.0"
 edition = "2024"
 

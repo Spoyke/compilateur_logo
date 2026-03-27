@@ -84,6 +84,12 @@ impl Logo {
                         }
                         _ => {}
                     }
+                } else if lexemes.len() == 1 {
+                    match &lexemes[0] {
+                        AST::PenUp => self.pen_state = PenState::Up,
+                        AST::PenDown => self.pen_state = PenState::Down,
+                        _ => {}
+                    }
                 }
             }
             AST::Empty => return svg,
@@ -114,6 +120,8 @@ enum AST {
     Backward,
     Left,
     Right,
+    PenUp,
+    PenDown,
     Number(i32),
     Empty,
 }
@@ -124,6 +132,8 @@ fn lexer_rules() -> LexerRules {
         "DEFAULT" | "BACKWARD" = string "backward";
         "DEFAULT" | "RIGHT" = string "right";
         "DEFAULT" | "LEFT" = string "left";
+        "DEFAULT" | "PENUP" = string "penup";
+        "DEFAULT" | "PENDOWN" = string "pendown";
         "DEFAULT" | "NUMBER" = pattern r"[0-9]+";
         "DEFAULT" | "WS" = pattern r"\s" => |lexer| lexer.skip();
     )
@@ -133,11 +143,14 @@ fn grammar() -> Grammar<AST> {
     santiago::grammar!(
         "program" => rules "command" "program" => |lexemes| AST::Program(lexemes);
         "program" => empty => |_| AST::Empty;
-        "command" => rules "order" "number" => |lexemes| AST::Command(lexemes);
-        "order" => lexemes "FORWARD" => |_| AST::Forward;
-        "order" => lexemes "BACKWARD" => |_| AST::Backward;
-        "order" => lexemes "RIGHT" => |_| AST::Right;
-        "order" => lexemes "LEFT" => |_| AST::Left;
+        "command" => rules "action" "number" => |lexemes| AST::Command(lexemes);
+        "command" => rules "state" => |lexemes| AST::Command(lexemes);
+        "action" => lexemes "FORWARD" => |_| AST::Forward;
+        "action" => lexemes "BACKWARD" => |_| AST::Backward;
+        "action" => lexemes "RIGHT" => |_| AST::Right;
+        "action" => lexemes "LEFT" => |_| AST::Left;
+        "state" => lexemes "PENUP" => |_| AST::PenUp;
+        "state" => lexemes "PENDOWN" => |_| AST::PenDown;
         "number" => lexemes "NUMBER" => |lexemes| {
             let value = str::parse::<i32>(&lexemes[0].raw).unwrap();
             AST::Number(value)
@@ -171,8 +184,15 @@ fn eval(ast: &AST) -> () {
                     AST::Right => println!("Tourne à droite de {} degrés", value),
                     _ => {}
                 }
+            } else if lexemes.len() == 1 {
+                match &lexemes[0] {
+                    AST::PenUp => println!("Stylo levé"),
+                    AST::PenDown => println!("Stylo baissé"),
+                    _ => {}
+                }
             }
         }
+
         AST::Empty => {
             println!("stop");
         }
@@ -181,8 +201,7 @@ fn eval(ast: &AST) -> () {
 }
 
 fn main() {
-    let input =
-        "forward 100 forward 100 right 90 forward 100 right 90 forward 100 right 90 forward 100";
+    let input = "penup forward 100 pendown forward 100 right 90 forward 100 right 90 forward 100 right 90 forward 100";
 
     let lexer_rules = lexer_rules();
     let lexemes = santiago::lexer::lex(&lexer_rules, &input).unwrap();
@@ -200,7 +219,7 @@ fn main() {
         x: 0.,
         y: 0.,
         orientation: 0.,
-        pen_state: PenState::Down,
+        pen_state: PenState::Up,
     };
 
     let svg = logo.compile(&parse_trees.as_abstract_syntax_tree());

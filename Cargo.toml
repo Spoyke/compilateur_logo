@@ -1,0 +1,12 @@
+[package]
+name = "compilateur_et_interpreteur_logo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+santiago = "*"
+svg_fmt = "0.4.5"
+
+[[bin]]
+name = "test_svg"
+path = "src/test_svg.rs"

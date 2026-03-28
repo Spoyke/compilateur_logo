@@ -90,6 +90,18 @@ impl Logo {
                         AST::PenDown => self.pen_state = PenState::Down,
                         _ => {}
                     }
+                } else if lexemes.len() == 3 {
+                    let repeat_number: i32;
+
+                    if let AST::Number(v) = &lexemes[1] {
+                        repeat_number = *v;
+                    } else {
+                        repeat_number = 0;
+                    }
+
+                    for _ in 0..repeat_number {
+                        svg.push_str(&self.draw(&lexemes[2]));
+                    }
                 }
             }
             AST::Empty => return svg,
@@ -116,6 +128,7 @@ impl Logo {
 enum AST {
     Program(Vec<AST>),
     Command(Vec<AST>),
+    Repeat,
     Forward,
     Backward,
     Left,
@@ -135,6 +148,7 @@ fn lexer_rules() -> LexerRules {
         "DEFAULT" | "PENUP" = string "penup";
         "DEFAULT" | "PENDOWN" = string "pendown";
         "DEFAULT" | "NUMBER" = pattern r"[0-9]+";
+        "DEFAULT" | "REPEAT" = string "repeat";
         "DEFAULT" | "WS" = pattern r"\s" => |lexer| lexer.skip();
     )
 }
@@ -143,12 +157,14 @@ fn grammar() -> Grammar<AST> {
     santiago::grammar!(
         "program" => rules "command" "program" => |lexemes| AST::Program(lexemes);
         "program" => empty => |_| AST::Empty;
-        "command" => rules "action" "number" => |lexemes| AST::Command(lexemes);
+        "command" => rules "order" "number" => |lexemes| AST::Command(lexemes);
         "command" => rules "state" => |lexemes| AST::Command(lexemes);
-        "action" => lexemes "FORWARD" => |_| AST::Forward;
-        "action" => lexemes "BACKWARD" => |_| AST::Backward;
-        "action" => lexemes "RIGHT" => |_| AST::Right;
-        "action" => lexemes "LEFT" => |_| AST::Left;
+        "command" => rules "repeat" "number" "command" => |lexemes| AST::Command(lexemes);
+        "repeat" => lexemes "REPEAT" => |_| AST::Repeat;
+        "order" => lexemes "FORWARD" => |_| AST::Forward;
+        "order" => lexemes "BACKWARD" => |_| AST::Backward;
+        "order" => lexemes "RIGHT" => |_| AST::Right;
+        "order" => lexemes "LEFT" => |_| AST::Left;
         "state" => lexemes "PENUP" => |_| AST::PenUp;
         "state" => lexemes "PENDOWN" => |_| AST::PenDown;
         "number" => lexemes "NUMBER" => |lexemes| {
@@ -168,20 +184,19 @@ fn eval(ast: &AST) -> () {
         AST::Command(lexemes) => {
             if lexemes.len() == 2 {
                 let order = &lexemes[0];
-                let number = &lexemes[1];
+                let number: i32;
 
-                let value: i32;
-                if let AST::Number(v) = number {
-                    value = *v;
+                if let AST::Number(v) = &lexemes[1] {
+                    number = *v;
                 } else {
-                    value = 0;
+                    number = 0;
                 }
 
                 match order {
-                    AST::Forward => println!("Avance de {} unités", value),
-                    AST::Backward => println!("Recule de {} unités", value),
-                    AST::Left => println!("Tourne à gauche de {} degrés", value),
-                    AST::Right => println!("Tourne à droite de {} degrés", value),
+                    AST::Forward => println!("Avance de {} unités", number),
+                    AST::Backward => println!("Recule de {} unités", number),
+                    AST::Left => println!("Tourne à gauche de {} degrés", number),
+                    AST::Right => println!("Tourne à droite de {} degrés", number),
                     _ => {}
                 }
             } else if lexemes.len() == 1 {
@@ -190,9 +205,20 @@ fn eval(ast: &AST) -> () {
                     AST::PenDown => println!("Stylo baissé"),
                     _ => {}
                 }
+            } else if lexemes.len() == 3 {
+                let repeat_number: i32;
+
+                if let AST::Number(v) = &lexemes[1] {
+                    repeat_number = *v;
+                } else {
+                    repeat_number = 0;
+                }
+
+                for _ in 0..repeat_number {
+                    eval(&lexemes[2]);
+                }
             }
         }
-
         AST::Empty => {
             println!("stop");
         }
@@ -201,7 +227,7 @@ fn eval(ast: &AST) -> () {
 }
 
 fn main() {
-    let input = "penup forward 100 pendown forward 100 right 90 forward 100 right 90 forward 100 right 90 forward 100";
+    let input = "penup forward 100 pendown forward 100 right 90 forward 100 right 90 forward 100 right 90 forward 100 penup forward 100 pendown repeat 4 backward 100 right 90";
 
     let lexer_rules = lexer_rules();
     let lexemes = santiago::lexer::lex(&lexer_rules, &input).unwrap();
